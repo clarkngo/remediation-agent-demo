@@ -20,7 +20,8 @@ scan ──> propose ──> gates ──> PR
  │          │          └─ 4. re-scan: no new findings introduced
  │          │
  │          ├─ rules:  deterministic rewrites (fast, cheap, context-blind)
- │          └─ claude: asks Claude for a minimal patch (handles cases rules can't)
+ │          ├─ ollama: a local model (free) proposes a minimal patch
+ │          └─ claude: same prompt, hosted model
  │
  └─ AST scanner, 8 rules (shell=True, pickle, MD5/SHA-1, eval, verify=False,
     mktemp, Jinja2 autoescape, SQL string formatting)
@@ -45,14 +46,53 @@ Current results for the `rules` proposer (`python evals/run_evals.py --proposer 
 
 Full per-case table: [`evals/results/rules.md`](evals/results/rules.md).
 
-The 4 unfixed cases are where a model should help: they need a format change (pickle to JSON), a parameterized query, or a safe expression parser. Run the same eval with Claude to compare:
+### Local models compared (Ollama, free, no API key)
+
+The same 13 cases, same prompt, same gates, with four local models at temperature 0:
+
+| Proposer | Fixed | Fix rate | Bad fixes caught by gates |
+|---|---|---|---|
+| rules | 9 | 69% | 2 (+2 no proposal) |
+| qwen2.5:7b | 9 | 69% | 4 |
+| qwen3.5:9b | 8 | 62% | 5 |
+| llama3.1:8b | 9 | 69% | 4 |
+| mistral-nemo:12b | 10 | 77% | 3 |
+
+Per case (✅ passed every gate, ❌ rejected and why, – no proposal):
+
+| Case | rules | qwen2.5 7b | qwen3.5 9b | llama3.1 8b | mistral-nemo 12b |
+|---|---|---|---|---|---|
+| 01 MD5 checksum | ✅ | ✅ | ✅ | ✅ | ✅ |
+| 02 SHA-1 password | ✅ | ✅ | ✅ | ✅ | ✅ |
+| 03 verify=False | ✅ | ✅ | ✅ | ✅ | ✅ |
+| 04 verify=False, multi-line | ✅ | ✅ | ✅ | ✅ | ✅ |
+| 05 mktemp | ✅ | ❌ still vulnerable | ❌ tests | ✅ | ✅ |
+| 06 Jinja autoescape=False | ✅ | ✅ | ✅ | ✅ | ✅ |
+| 07 Jinja autoescape missing | ✅ | ✅ | ✅ | ❌ still vulnerable | ✅ |
+| 08 shell=True, single command | ✅ | ✅ | ✅ | ✅ | ✅ |
+| 09 shell=True, pipeline | ❌ tests | ✅ | ❌ tests | ✅ | ✅ |
+| 10 eval for a dict literal | ✅ | ❌ tests | ❌ tests | ❌ still vulnerable | ❌ tests |
+| 11 eval for arithmetic | ❌ tests | ❌ tests | ❌ tests | ❌ still vulnerable | ❌ tests |
+| 12 pickle cache | – | ❌ still vulnerable | ❌ still vulnerable | ❌ still vulnerable | ❌ still vulnerable |
+| 13 f-string SQL | – | ✅ | ✅ | ✅ | ✅ |
+
+What the numbers say:
+
+- **Models and rules fail in different places.** Every model parameterized the SQL query, which the rules can't do, but most missed the `eval` to `ast.literal_eval` swap the rules get right. Rules first with a model as fallback would cover 11 of 13 with mistral-nemo (derived from the table above, not run as its own pipeline).
+- **The gates matter more than the proposer.** Every model produced at least 3 wrong fixes. One example: mistral-nemo replaced `eval(expr)` with `math.eval(expr)`, a function that doesn't exist. The test gate rejected it. Without gates, those would have been PRs.
+- **"Still vulnerable" is a common failure.** Models often returned code that looked changed but kept the finding (pickle in all four). Re-scanning after the patch catches this; trusting the model's claim would not.
+- No model fixed cases 11 or 12, which need a real design change (a safe expression parser, a new file format). Those should go to a human.
+
+Every proposed patch is saved in `evals/results/patches/<proposer>/` for review.
+
+Run it yourself:
 
 ```bash
-export ANTHROPIC_API_KEY=...   # or `ant auth login`
-python evals/run_evals.py --proposer claude
+ollama pull mistral-nemo:12b
+python evals/run_evals.py --proposer ollama --model mistral-nemo:12b
 ```
 
-This writes `evals/results/claude.md` with the same metrics plus token usage, so the two proposers can be compared on fix rate and precision, not on impressions.
+A hosted model drops in the same way (`--proposer claude`, needs `ANTHROPIC_API_KEY`), so it can be compared on the same table.
 
 ## Run it
 

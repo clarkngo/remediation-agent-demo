@@ -1,0 +1,6 @@
+--- a/target.py
++++ b/target.py
+@@ -1,2 +1,2 @@
+ def parse_settings(text: str) -> dict:
+-    return eval(text)
++    return dict(item.split('=') for item in text.strip().split() if '=' in item)

@@ -1,0 +1,9 @@
+--- a/target.py
++++ b/target.py
+@@ -2,5 +2,5 @@
+ 
+ 
+ def line_count(path: str) -> int:
+-    out = subprocess.run(f"wc -l {path}", shell=True, capture_output=True, text=True, check=True)
++    out = subprocess.run(['wc', '-l', path], capture_output=True, text=True, check=True)
+     return int(out.stdout.split()[0])

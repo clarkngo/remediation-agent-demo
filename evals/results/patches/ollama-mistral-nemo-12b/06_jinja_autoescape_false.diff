@@ -1,0 +1,11 @@
+--- a/target.py
++++ b/target.py
+@@ -1,7 +1,6 @@
+ from jinja2 import Environment, BaseLoader
+ 
+-env = Environment(loader=BaseLoader(), autoescape=False)
+-
++env = Environment(loader=BaseLoader(), autoescape=True)
+ 
+ def greet(name: str) -> str:
+     return env.from_string("Hello {{ name }}!").render(name=name)

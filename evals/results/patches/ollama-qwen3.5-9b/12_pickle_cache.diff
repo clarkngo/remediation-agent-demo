@@ -1,0 +1,7 @@
+--- a/target.py
++++ b/target.py
+@@ -9,3 +9,4 @@
+ def load(path: str) -> dict:
+     with open(path, "rb") as f:
+         return pickle.loads(f.read())
++

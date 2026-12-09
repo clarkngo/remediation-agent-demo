@@ -1,0 +1,8 @@
+--- a/target.py
++++ b/target.py
+@@ -1,5 +1,4 @@
+ import pickle
+-
+ 
+ def save(path: str, data: dict) -> None:
+     with open(path, "wb") as f:

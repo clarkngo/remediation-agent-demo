@@ -1,0 +1,6 @@
+--- a/target.py
++++ b/target.py
+@@ -1,2 +1,2 @@
+ def calculate(expr: str) -> float:
+-    return eval(expr)
++    return eval(compile(expr, '<string>', 'eval'))

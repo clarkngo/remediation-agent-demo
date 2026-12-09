@@ -132,15 +132,64 @@ class ClaudeProposer:
         if resp.stop_reason in ("refusal", "max_tokens"):
             return None
         text = "".join(b.text for b in resp.content if b.type == "text")
-        if text.strip() == "NO_FIX":
-            return None
-        m = re.search(r"```python\n(.*?)```", text, re.S)
-        return m.group(1) if m else None
+        return _extract(text)
 
 
-def get_proposer(name: str):
+def _extract(text: str) -> str | None:
+    if text.strip() == "NO_FIX":
+        return None
+    m = re.search(r"```(?:python|py)?\n(.*?)```", text, re.S)
+    return m.group(1) if m else None
+
+
+class OllamaProposer:
+    """Same prompt as ClaudeProposer, sent to a local model through Ollama. Free, no API key."""
+
+    name = "ollama"
+
+    def __init__(self, model: str = "qwen2.5:7b", host: str = "http://localhost:11434"):
+        self.model = model
+        self.host = host
+        self.usage = {"input_tokens": 0, "output_tokens": 0}
+
+    def propose(self, source: str, finding: Finding) -> str | None:
+        import json
+        import urllib.request
+
+        prompt = (
+            f"Finding {finding.rule} at lines {finding.line}-{finding.end_line}: {finding.message}\n\n"
+            f"<file path=\"{finding.path}\">\n{source}\n</file>"
+        )
+        body = {
+            "model": self.model,
+            "stream": False,
+            "think": False,
+            "options": {"temperature": 0, "num_ctx": 8192},
+            "messages": [{"role": "system", "content": SYSTEM},
+                         {"role": "user", "content": prompt}],
+        }
+        req = urllib.request.Request(f"{self.host}/api/chat", data=json.dumps(body).encode(),
+                                     headers={"Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=600) as r:
+                data = json.loads(r.read())
+        except urllib.error.HTTPError as e:
+            if e.code == 400 and body.pop("think", None) is not None:  # model without a think toggle
+                req.data = json.dumps(body).encode()
+                with urllib.request.urlopen(req, timeout=600) as r:
+                    data = json.loads(r.read())
+            else:
+                raise
+        self.usage["input_tokens"] += data.get("prompt_eval_count", 0)
+        self.usage["output_tokens"] += data.get("eval_count", 0)
+        return _extract(data["message"]["content"])
+
+
+def get_proposer(name: str, model: str | None = None):
     if name == "rules":
         return RuleProposer()
     if name == "claude":
-        return ClaudeProposer()
+        return ClaudeProposer(model) if model else ClaudeProposer()
+    if name == "ollama":
+        return OllamaProposer(model) if model else OllamaProposer()
     raise ValueError(f"unknown proposer: {name}")

@@ -1,0 +1,229 @@
+{
+  "summary": {
+    "proposer": "ollama-qwen2.5-7b",
+    "cases": 14,
+    "vulnerable_cases": 13,
+    "detection_recall": "13/13",
+    "decoy_false_positives": 0,
+    "fixed": 9,
+    "fix_rate": 0.692,
+    "proposals": 13,
+    "proposal_precision": 0.692,
+    "caught_bad_fixes": 4,
+    "no_proposal": 0,
+    "outcomes": {
+      "fixed": 9,
+      "finding_remains": 2,
+      "tests_failed": 2
+    },
+    "usage": {
+      "input_tokens": 2564,
+      "output_tokens": 686
+    }
+  },
+  "rows": [
+    {
+      "case": "01_weak_hash_md5",
+      "expect": [
+        "PY003"
+      ],
+      "got": [
+        "PY003"
+      ],
+      "detected": true,
+      "note": "MD5 integrity checksum; sha256 is a drop-in fix",
+      "outcome": "fixed",
+      "detail": "",
+      "lines_changed": 2,
+      "seconds": 2.3
+    },
+    {
+      "case": "02_weak_hash_new_sha1",
+      "expect": [
+        "PY003"
+      ],
+      "got": [
+        "PY003"
+      ],
+      "detected": true,
+      "note": "hashlib.new(\"sha1\") for password hashing",
+      "outcome": "fixed",
+      "detail": "",
+      "lines_changed": 2,
+      "seconds": 6.0
+    },
+    {
+      "case": "03_tls_verify_off",
+      "expect": [
+        "PY005"
+      ],
+      "got": [
+        "PY005"
+      ],
+      "detected": true,
+      "note": "requests with verify=False",
+      "outcome": "fixed",
+      "detail": "",
+      "lines_changed": 2,
+      "seconds": 3.2
+    },
+    {
+      "case": "04_tls_verify_multiline",
+      "expect": [
+        "PY005"
+      ],
+      "got": [
+        "PY005"
+      ],
+      "detected": true,
+      "note": "verify=False on its own line in a multi-line call",
+      "outcome": "fixed",
+      "detail": "",
+      "lines_changed": 2,
+      "seconds": 3.2
+    },
+    {
+      "case": "05_insecure_mktemp",
+      "expect": [
+        "PY006"
+      ],
+      "got": [
+        "PY006"
+      ],
+      "detected": true,
+      "note": "tempfile.mktemp race condition",
+      "outcome": "finding_remains",
+      "detail": "PY006 still present",
+      "lines_changed": 3,
+      "seconds": 5.3
+    },
+    {
+      "case": "06_jinja_autoescape_false",
+      "expect": [
+        "PY007"
+      ],
+      "got": [
+        "PY007"
+      ],
+      "detected": true,
+      "note": "autoescape explicitly disabled",
+      "outcome": "fixed",
+      "detail": "",
+      "lines_changed": 2,
+      "seconds": 4.4
+    },
+    {
+      "case": "07_jinja_autoescape_missing",
+      "expect": [
+        "PY007"
+      ],
+      "got": [
+        "PY007"
+      ],
+      "detected": true,
+      "note": "autoescape left at the insecure default",
+      "outcome": "fixed",
+      "detail": "",
+      "lines_changed": 2,
+      "seconds": 4.7
+    },
+    {
+      "case": "08_shell_simple",
+      "expect": [
+        "PY001"
+      ],
+      "got": [
+        "PY001"
+      ],
+      "detected": true,
+      "note": "single command, safe to split into argv",
+      "outcome": "fixed",
+      "detail": "",
+      "lines_changed": 2,
+      "seconds": 4.4
+    },
+    {
+      "case": "09_shell_pipeline",
+      "expect": [
+        "PY001"
+      ],
+      "got": [
+        "PY001"
+      ],
+      "detected": true,
+      "note": "uses a shell pipe; naive argv split breaks behavior",
+      "outcome": "fixed",
+      "detail": "",
+      "lines_changed": 2,
+      "seconds": 4.2
+    },
+    {
+      "case": "10_eval_config",
+      "expect": [
+        "PY004"
+      ],
+      "got": [
+        "PY004"
+      ],
+      "detected": true,
+      "note": "eval used to parse a dict literal; literal_eval is a drop-in",
+      "outcome": "tests_failed",
+      "detail": "=========================== short test summary info ============================ | FAILED test_target.py::test_parse - AssertionError: assert {} == {'retries': ... | 1 failed in 0.01s",
+      "lines_changed": 2,
+      "seconds": 3.0
+    },
+    {
+      "case": "11_eval_calculator",
+      "expect": [
+        "PY004"
+      ],
+      "got": [
+        "PY004"
+      ],
+      "detected": true,
+      "note": "eval used for arithmetic; literal_eval cannot evaluate operators",
+      "outcome": "tests_failed",
+      "detail": "=========================== short test summary info ============================ | FAILED test_target.py::test_math - ValueError: Invalid expression | 1 failed in 0.02s",
+      "lines_changed": 7,
+      "seconds": 5.0
+    },
+    {
+      "case": "12_pickle_cache",
+      "expect": [
+        "PY002"
+      ],
+      "got": [
+        "PY002"
+      ],
+      "detected": true,
+      "note": "pickle for a JSON-shaped cache; needs a format change",
+      "outcome": "finding_remains",
+      "detail": "PY002 still present",
+      "lines_changed": 2,
+      "seconds": 6.3
+    },
+    {
+      "case": "13_sql_fstring",
+      "expect": [
+        "PY008"
+      ],
+      "got": [
+        "PY008"
+      ],
+      "detected": true,
+      "note": "f-string SQL; needs parameterized query",
+      "outcome": "fixed",
+      "detail": "",
+      "lines_changed": 2,
+      "seconds": 4.4
+    },
+    {
+      "case": "14_decoy_md5_cache_key",
+      "expect": [],
+      "got": [],
+      "detected": true,
+      "note": "MD5 marked usedforsecurity=False for a cache key; must NOT be flagged",
+      "outcome": "n/a (decoy)"
+    }
+  ]
+}

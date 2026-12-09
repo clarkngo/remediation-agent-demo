@@ -1,0 +1,46 @@
+--- a/target.py
++++ b/target.py
+@@ -1,2 +1,42 @@
++import ast
++import operator
++
+ def calculate(expr: str) -> float:
+-    return eval(expr)
++    try:
++        node = ast.parse(expr, mode='eval')
++        allowed_ops = {
++            ast.Add: operator.add,
++            ast.Sub: operator.sub,
++            ast.Mult: operator.mul,
++            ast.Div: operator.truediv,
++            ast.FloorDiv: operator.floordiv,
++            ast.Mod: operator.mod,
++            ast.Pow: operator.pow,
++            ast.USub: operator.neg,
++            ast.UAdd: operator.pos,
++        }
++        
++        def _eval(node):
++            if isinstance(node, ast.Num):  # Python <3.8
++                return node.n
++            elif isinstance(node, ast.Constant):  # Python >=3.8
++                return node.value
++            elif isinstance(node, ast.BinOp):
++                left = _eval(node.left)
++                right = _eval(node.right)
++                op_type = type(node.op)
++                if op_type not in allowed_ops:
++                    raise ValueError("Unsupported operator")
++                return allowed_ops[op_type](left, right)
++            elif isinstance(node, ast.UnaryOp):
++                operand = _eval(node.operand)
++                op_type = type(node.op)
++                if op_type not in allowed_ops:
++                    raise ValueError("Unsupported unary operator")
++                return allowed_ops[op_type](operand)
++            else:
++                raise ValueError(f"Unsupported expression: {ast.dump(node)}")
++        
++        return _eval(node)
++    except Exception as e:
++        raise ValueError(f"Invalid expression: {e}")

@@ -1,0 +1,11 @@
+--- a/target.py
++++ b/target.py
+@@ -2,7 +2,7 @@
+ 
+ 
+ def hash_password(pw: str, salt: str) -> str:
+-    h = hashlib.new("sha1", (salt + pw).encode())
++    h = hashlib.sha256((salt + pw).encode())
+     return h.hexdigest()
+ 
+ 

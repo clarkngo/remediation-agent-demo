@@ -1,0 +1,11 @@
+--- a/target.py
++++ b/target.py
+@@ -1,7 +1,6 @@
+ import jinja2
+ 
+-env = jinja2.Environment(loader=jinja2.DictLoader({"row": "<td>{{ v }}</td>"}))
+-
++env = jinja2.Environment(loader=jinja2.DictLoader({"row": "<td>{{ v }}</td>"}), autoescape=True)
+ 
+ def cell(v) -> str:
+     return env.get_template("row").render(v=v)

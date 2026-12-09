@@ -27,7 +27,8 @@ def main(argv=None):
     f = sub.add_parser("fix")
     f.add_argument("path")
     f.add_argument("--root", default=".")
-    f.add_argument("--proposer", default="rules", choices=["rules", "claude"])
+    f.add_argument("--proposer", default="rules", choices=["rules", "claude", "ollama"])
+    f.add_argument("--model", default=None)
     f.add_argument("--report", default=None)
     a = ap.parse_args(argv)
 
@@ -42,7 +43,7 @@ def main(argv=None):
         return 0
 
     root = Path(a.root).resolve()
-    proposer = get_proposer(a.proposer)
+    proposer = get_proposer(a.proposer, a.model)
     rows = []
     # Re-scan after each applied fix so line numbers stay correct.
     # Failed findings are remembered by (file, rule, source text) since lines can shift.

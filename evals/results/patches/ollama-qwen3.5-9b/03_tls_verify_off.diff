@@ -1,0 +1,9 @@
+--- a/target.py
++++ b/target.py
+@@ -2,5 +2,5 @@
+ 
+ 
+ def get_status(url, http=requests):
+-    r = http.get(url, verify=False, timeout=3)
++    r = http.get(url, timeout=3)
+     return r.status_code

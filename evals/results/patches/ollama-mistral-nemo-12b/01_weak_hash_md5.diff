@@ -1,0 +1,9 @@
+--- a/target.py
++++ b/target.py
+@@ -1,5 +1,4 @@
+ import hashlib
+ 
+-
+ def fingerprint(data: bytes) -> str:
+-    return hashlib.md5(data).hexdigest()
++    return hashlib.sha256(data).hexdigest()

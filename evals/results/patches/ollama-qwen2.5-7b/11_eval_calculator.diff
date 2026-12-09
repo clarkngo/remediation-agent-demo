@@ -1,0 +1,11 @@
+--- a/target.py
++++ b/target.py
+@@ -1,2 +1,7 @@
+ def calculate(expr: str) -> float:
+-    return eval(expr)
++    # Define allowed characters to mitigate risk
++    allowed_chars = set("0123456789+-*/.()")
++    if not all(c in allowed_chars for c in expr):
++        raise ValueError("Invalid expression")
++    
++    return float(expr)

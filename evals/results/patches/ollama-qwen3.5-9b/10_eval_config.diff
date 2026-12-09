@@ -1,0 +1,15 @@
+--- a/target.py
++++ b/target.py
+@@ -1,2 +1,11 @@
++import ast
++
+ def parse_settings(text: str) -> dict:
+-    return eval(text)
++    tree = ast.parse(text)
++    expr = tree.body[0].value
++    if isinstance(expr, ast.Dict):
++        result = {}
++        for key, value in zip(expr.keys, expr.values):
++            result[key.s] = value.s if isinstance(value, ast.Str) else None
++        return result
++    raise ValueError("Invalid settings format")

@@ -1,0 +1,13 @@
+--- a/target.py
++++ b/target.py
+@@ -1,8 +1,8 @@
+ import tempfile
+-
++import os
+ 
+ def write_report(text: str) -> str:
+-    path = tempfile.mktemp(suffix=".txt")
++    path = tempfile.mkstemp(suffix=".txt")[1]
+     with open(path, "w") as f:
+         f.write(text)
+     return path

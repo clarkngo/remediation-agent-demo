@@ -13,7 +13,7 @@ and summarize:
   caught bad fixes  proposals the gates rejected (would have been bad PRs)
   unsafe merges     bad proposals that passed the gates (should be 0)
 
-Usage: python evals/run_evals.py [--proposer rules|claude] [--out evals/results]
+Usage: python evals/run_evals.py [--proposer rules|claude|ollama] [--model NAME] [--out evals/results]
 """
 from __future__ import annotations
 
@@ -32,8 +32,9 @@ from remediator.proposers import get_proposer  # noqa: E402
 from remediator.scanner import scan_source  # noqa: E402
 
 
-def run(proposer_name: str, out_dir: Path) -> dict:
-    proposer = get_proposer(proposer_name)
+def run(proposer_name: str, out_dir: Path, model: str | None = None) -> dict:
+    proposer = get_proposer(proposer_name, model)
+    label = proposer_name + (f"-{model.replace(':', '-')}" if model else "")
     rows = []
     for case in sorted((ROOT / "cases").iterdir()):
         if not case.is_dir():
@@ -49,6 +50,12 @@ def run(proposer_name: str, out_dir: Path) -> dict:
             t0 = time.time()
             proposed = proposer.propose(src, found[0])
             v = verify(case, "target.py", src, proposed, found[0], default_test_cmd())
+            if proposed is not None:
+                import difflib
+                pdir = out_dir / "patches" / label
+                pdir.mkdir(parents=True, exist_ok=True)
+                (pdir / f"{case.name}.diff").write_text("".join(difflib.unified_diff(
+                    src.splitlines(True), proposed.splitlines(True), "a/target.py", "b/target.py")))
             row.update(outcome=v.outcome, detail=v.detail, lines_changed=v.lines_changed,
                        seconds=round(time.time() - t0, 1))
         else:
@@ -62,7 +69,7 @@ def run(proposer_name: str, out_dir: Path) -> dict:
     fixed = outcomes["fixed"]
     decoys = [r for r in rows if not r["expect"]]
     summary = {
-        "proposer": proposer_name,
+        "proposer": label,
         "cases": len(rows),
         "vulnerable_cases": len(vuln),
         "detection_recall": f"{sum(r['detected'] for r in vuln)}/{len(vuln)}",
@@ -78,8 +85,8 @@ def run(proposer_name: str, out_dir: Path) -> dict:
     if hasattr(proposer, "usage"):
         summary["usage"] = proposer.usage
     out_dir.mkdir(parents=True, exist_ok=True)
-    (out_dir / f"{proposer_name}.json").write_text(json.dumps({"summary": summary, "rows": rows}, indent=2))
-    (out_dir / f"{proposer_name}.md").write_text(_markdown(summary, rows))
+    (out_dir / f"{label}.json").write_text(json.dumps({"summary": summary, "rows": rows}, indent=2))
+    (out_dir / f"{label}.md").write_text(_markdown(summary, rows))
     return summary
 
 
@@ -103,7 +110,8 @@ def _markdown(s, rows) -> str:
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--proposer", default="rules", choices=["rules", "claude"])
+    ap.add_argument("--proposer", default="rules", choices=["rules", "claude", "ollama"])
+    ap.add_argument("--model", default=None, help="model name for claude/ollama")
     ap.add_argument("--out", default=str(ROOT / "results"))
     a = ap.parse_args()
-    print(json.dumps(run(a.proposer, Path(a.out)), indent=2))
+    print(json.dumps(run(a.proposer, Path(a.out), a.model), indent=2))
