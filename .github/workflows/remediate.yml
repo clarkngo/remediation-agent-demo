@@ -1,0 +1,38 @@
+# Manually triggered: scan app/, apply only fixes that pass every gate,
+# and open one PR with the evidence. Uses the Claude proposer when the
+# ANTHROPIC_API_KEY secret is set, otherwise the deterministic rules.
+#
+# Needs: Settings > Actions > General > "Allow GitHub Actions to create
+# and approve pull requests".
+name: remediate
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+  pull-requests: write
+jobs:
+  remediate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt -r requirements-dev.txt
+      - name: Fix
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          P=rules; [ -n "$ANTHROPIC_API_KEY" ] && P=claude
+          PYTHONPATH=src python -m remediator fix app --proposer "$P" --report /tmp/pr.md
+      - name: Open PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git diff --quiet && { echo "Nothing passed the gates."; exit 0; }
+          B="remediation/${{ github.run_id }}"
+          git config user.name "remediation-bot"
+          git config user.email "remediation-bot@users.noreply.github.com"
+          git checkout -b "$B" && git commit -am "Automated security remediation" && git push origin "$B"
+          gh pr create --title "Automated security remediation" --body-file /tmp/pr.md --label security || \
+          gh pr create --title "Automated security remediation" --body-file /tmp/pr.md

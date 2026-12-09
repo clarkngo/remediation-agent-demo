@@ -1,0 +1,1 @@
+{"expect": ["PY002"], "note": "pickle for a JSON-shaped cache; needs a format change"}

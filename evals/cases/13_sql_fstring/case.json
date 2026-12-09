@@ -1,0 +1,1 @@
+{"expect": ["PY008"], "note": "f-string SQL; needs parameterized query"}

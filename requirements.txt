@@ -1,0 +1,7 @@
+# Pinned to older releases ON PURPOSE so Dependabot has real advisories to fix.
+# Do not copy these pins into a real project.
+requests==2.31.0
+urllib3==1.26.17
+certifi==2023.7.22
+idna==3.6
+Jinja2==3.1.2

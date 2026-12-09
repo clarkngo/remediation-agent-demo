@@ -1,0 +1,1 @@
+{"expect": ["PY001"], "note": "uses a shell pipe; naive argv split breaks behavior"}

@@ -1,0 +1,79 @@
+# remediation-agent-demo
+
+A small, working model of **automated security remediation**: find vulnerabilities, propose fixes, prove each fix is safe, and only then open a pull request. It also measures how good the proposer is, with an eval set, so "the agent fixes things" becomes a number.
+
+There are two kinds of vulnerability, and they need different tools:
+
+| Kind | Example | Fixed by |
+|---|---|---|
+| Vulnerable **dependency** | `urllib3==1.26.17` has published advisories | **Dependabot** (version bump PRs), configured in `.github/dependabot.yml` |
+| Vulnerable **code** | `requests.get(url, verify=False)` | The **remediator** in `src/remediator/`, because no version bump can fix your own code |
+
+## How the remediator works
+
+```
+scan ──> propose ──> gates ──> PR
+ │          │          │
+ │          │          ├─ 1. patch parses
+ │          │          ├─ 2. test suite still passes (behavior preserved)
+ │          │          ├─ 3. re-scan: targeted finding is gone
+ │          │          └─ 4. re-scan: no new findings introduced
+ │          │
+ │          ├─ rules:  deterministic rewrites (fast, cheap, context-blind)
+ │          └─ claude: asks Claude for a minimal patch (handles cases rules can't)
+ │
+ └─ AST scanner, 8 rules (shell=True, pickle, MD5/SHA-1, eval, verify=False,
+    mktemp, Jinja2 autoescape, SQL string formatting)
+```
+
+The key design choice: **the proposer is never trusted.** A rule or a model can be wrong; the deterministic gates decide what becomes a PR. A proposal that fails any gate is dropped and the finding is left for a human, so teams only see PRs that already have evidence attached.
+
+## Eval results
+
+`evals/cases/` has 13 labeled vulnerable files plus 1 decoy (MD5 marked `usedforsecurity=False` for a cache key, which must not be flagged). Each case has a behavior test. Some cases are built so that the obvious mechanical fix is wrong (for example, splitting a shell pipeline into an argv list breaks it).
+
+Current results for the `rules` proposer (`python evals/run_evals.py --proposer rules`):
+
+| Metric | Value |
+|---|---|
+| Detection recall | 13/13 |
+| Decoy false positives | 0 |
+| Fixed (passed all gates) | 9 of 13 (69%) |
+| Proposal precision | 9 of 11 proposals (82%) |
+| Bad fixes caught by gates | 2 (shell pipeline, eval used for arithmetic) |
+| No proposal, left for a human | 2 (pickle cache, f-string SQL) |
+
+Full per-case table: [`evals/results/rules.md`](evals/results/rules.md).
+
+The 4 unfixed cases are where a model should help: they need a format change (pickle to JSON), a parameterized query, or a safe expression parser. Run the same eval with Claude to compare:
+
+```bash
+export ANTHROPIC_API_KEY=...   # or `ant auth login`
+python evals/run_evals.py --proposer claude
+```
+
+This writes `evals/results/claude.md` with the same metrics plus token usage, so the two proposers can be compared on fix rate and precision, not on impressions.
+
+## Run it
+
+```bash
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt -r requirements-dev.txt
+pytest -q                                          # app + remediator tests
+PYTHONPATH=src python -m remediator scan app       # 2 findings in app/inventory.py
+PYTHONPATH=src python -m remediator fix app --report pr.md   # applies only gated fixes
+python evals/run_evals.py --proposer rules
+```
+
+## GitHub automation
+
+- **Dependabot** (`.github/dependabot.yml`): weekly pip updates, with minor and patch bumps grouped into one PR to cut noise; monthly GitHub Actions updates. Security updates open PRs for the advisories on the deliberately old pins in `requirements.txt`.
+- **CI** (`.github/workflows/ci.yml`): tests, a report-only scan, and the rules eval, with results in the job summary. Dependabot PRs run through it too.
+- **Remediate** (`.github/workflows/remediate.yml`): manual trigger. Runs `fix` on `app/` and opens one PR whose body lists every change and the gates it passed. Uses Claude if an `ANTHROPIC_API_KEY` secret is set, otherwise the rules.
+
+## Limits
+
+- The scanner is a teaching-sized AST matcher, not CodeQL or Bandit. It has no data-flow analysis, so it flags `eval` on any non-constant input, tainted or not.
+- The gates are only as strong as the tests. A fix that changes behavior the tests don't cover can pass.
+- The eval set is small and hand-written. It shows the method (labeled cases, decoys, deliberately tempting wrong fixes, precision vs. fix rate) more than it measures any proposer at scale.
+- `requirements.txt` pins old versions on purpose. Don't copy them.

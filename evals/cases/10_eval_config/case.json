@@ -1,0 +1,1 @@
+{"expect": ["PY004"], "note": "eval used to parse a dict literal; literal_eval is a drop-in"}

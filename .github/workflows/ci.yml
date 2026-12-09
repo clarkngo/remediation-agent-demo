@@ -1,0 +1,24 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt pytest
+      - name: Unit tests
+        run: pytest -q
+      - name: Scan app (report only)
+        run: PYTHONPATH=src python -m remediator scan app
+      - name: Eval rules proposer
+        run: |
+          python evals/run_evals.py --proposer rules --out eval-out
+          cat eval-out/rules.md >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,1 @@
+{"expect": ["PY006"], "note": "tempfile.mktemp race condition"}

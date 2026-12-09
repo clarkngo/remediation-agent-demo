@@ -1,0 +1,1 @@
+{"expect": ["PY001"], "note": "single command, safe to split into argv"}
