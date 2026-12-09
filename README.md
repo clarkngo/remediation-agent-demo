@@ -1,5 +1,7 @@
 # remediation-agent-demo
 
+**Project page:** https://clarkngo.github.io/remediation-agent-demo/
+
 A small, working model of **automated security remediation**: find vulnerabilities, propose fixes, prove each fix is safe, and only then open a pull request. It also measures how good the proposer is, with an eval set, so "the agent fixes things" becomes a number.
 
 There are two kinds of vulnerability, and they need different tools:

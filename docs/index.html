@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Automated Security Remediation: scan, propose, verify, PR</title>
+<meta name="description" content="A working model of automated security remediation with verification gates, an eval set, local LLM comparison, and Dependabot.">
+<style>
+:root{--bg:#fbfaf7;--fg:#1d232b;--mut:#5d6773;--line:#e3e0d8;--card:#fff;--acc:#2456a6;--ok:#1f7a4d;--bad:#b4442f;--warn:#9a6a08;--code:#f3f1ec;--bar:#2456a6;--bar2:#9fb6dd}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1419;--fg:#e4e8ec;--mut:#98a3ae;--line:#26303a;--card:#151c23;--acc:#7fb0ff;--ok:#5cc98f;--bad:#f08a75;--warn:#e0b54f;--code:#1b232c;--bar:#7fb0ff;--bar2:#3a5478}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+main{max-width:880px;margin:0 auto;padding:48px 20px 80px}
+h1{font-size:2.1rem;line-height:1.2;margin:0 0 12px;letter-spacing:-.01em}
+h2{font-size:1.35rem;margin:56px 0 12px}
+h3{font-size:1.05rem;margin:24px 0 8px}
+p{margin:0 0 14px}
+.lede{font-size:1.15rem;color:var(--mut);max-width:680px}
+.eyebrow{font-size:.8rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--acc);margin-bottom:10px}
+.btns{display:flex;gap:10px;flex-wrap:wrap;margin:22px 0 0}
+.btn{display:inline-block;padding:9px 16px;border-radius:8px;border:1px solid var(--line);color:var(--fg);text-decoration:none;font-weight:600;font-size:.95rem;background:var(--card)}
+.btn.primary{background:var(--acc);border-color:var(--acc);color:#fff}
+@media (prefers-color-scheme:dark){.btn.primary{color:#0f1419}}
+a{color:var(--acc)}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:36px 0 0}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.stat b{display:block;font-size:1.6rem;line-height:1.2}
+.stat span{font-size:.85rem;color:var(--mut)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin:14px 0}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.two .card{margin:0}
+.pipe{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:18px 0}
+.step{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;position:relative}
+.step .n{font-size:.75rem;font-weight:700;color:var(--acc);letter-spacing:.06em}
+.step h3{margin:4px 0 6px}
+.step p{font-size:.9rem;color:var(--mut);margin:0}
+.step:not(:last-child)::after{content:"→";position:absolute;right:-12px;top:50%;transform:translateY(-50%);color:var(--mut);font-weight:700}
+ol.gates{margin:8px 0 0;padding-left:20px}
+ol.gates li{margin:4px 0}
+table{width:100%;border-collapse:collapse;font-size:.92rem}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:.8rem;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);font-weight:600}
+td.c,th.c{text-align:center}
+.wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.ok{color:var(--ok);font-weight:600}.bad{color:var(--bad);font-weight:600}.mut{color:var(--mut)}
+.bars{margin:10px 0 0}
+.brow{display:grid;grid-template-columns:150px 1fr 70px;align-items:center;gap:10px;margin:8px 0;font-size:.92rem}
+.track{background:var(--code);border-radius:6px;height:22px;overflow:hidden;display:flex}
+.fill{height:100%;background:var(--bar)}
+.fill.rej{background:var(--bar2)}
+.legend{display:flex;gap:16px;font-size:.82rem;color:var(--mut);margin-top:8px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+pre{background:var(--code);border-radius:8px;padding:12px 14px;overflow-x:auto;font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;margin:8px 0}
+code{font:0.9em ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--code);padding:1px 5px;border-radius:4px}
+pre code{background:none;padding:0}
+.del{color:var(--bad)}.add{color:var(--ok)}
+.callout{border-left:3px solid var(--warn);padding:4px 0 4px 14px;margin:14px 0}
+ul.tight{padding-left:20px;margin:6px 0}
+ul.tight li{margin:4px 0}
+footer{margin-top:64px;padding-top:20px;border-top:1px solid var(--line);font-size:.88rem;color:var(--mut)}
+@media (max-width:680px){
+  h1{font-size:1.7rem}
+  .stats{grid-template-columns:repeat(2,1fr)}
+  .two,.pipe{grid-template-columns:1fr}
+  .step:not(:last-child)::after{content:"↓";right:auto;left:50%;top:auto;bottom:-15px;transform:translateX(-50%)}
+  .pipe{gap:18px}
+  .brow{grid-template-columns:100px 1fr 54px;font-size:.85rem}
+}
+</style>
+</head>
+<body>
+<main>
+
+<div class="eyebrow">Project · Python · GitHub Actions · Dependabot · Ollama</div>
+<h1>Automated security remediation that proves its fixes</h1>
+<p class="lede">A working model of how vulnerability fixes can be automated safely: find the issue, propose a patch, verify it with deterministic gates, and only then open a pull request. An eval set turns "the agent fixes things" into numbers.</p>
+<div class="btns">
+  <a class="btn primary" href="https://github.com/clarkngo/remediation-agent-demo">View the code</a>
+  <a class="btn" href="https://github.com/clarkngo/remediation-agent-demo/tree/main/evals/results">Eval results &amp; patches</a>
+</div>
+
+<div class="stats">
+  <div class="stat"><b>13/13</b><span>vulnerabilities detected</span></div>
+  <div class="stat"><b>0</b><span>false positives on the decoy</span></div>
+  <div class="stat"><b>10/13</b><span>fixed by the best local model</span></div>
+  <div class="stat"><b>0</b><span>bad fixes that passed the gates</span></div>
+</div>
+
+<h2>Two kinds of vulnerability, two tools</h2>
+<div class="two">
+  <div class="card">
+    <h3>Vulnerable dependencies</h3>
+    <p class="mut">An old <code>urllib3</code> with published advisories.</p>
+    <p><b>Dependabot</b> opens version-bump PRs. Minor and patch bumps are grouped into one PR to cut noise. On its first run it raised 21 alerts and opened 5 PRs.</p>
+  </div>
+  <div class="card">
+    <h3>Vulnerable code</h3>
+    <p class="mut"><code>requests.get(url, verify=False)</code></p>
+    <p>No version bump can fix your own code. The <b>remediator</b> proposes a patch and has to prove it is safe before anyone reviews it.</p>
+  </div>
+</div>
+
+<h2>How it works</h2>
+<div class="pipe">
+  <div class="step"><div class="n">1 · SCAN</div><h3>Find</h3><p>AST scanner, 8 rules: shell=True, pickle, MD5/SHA-1, eval, verify=False, mktemp, Jinja2 autoescape, SQL string formatting.</p></div>
+  <div class="step"><div class="n">2 · PROPOSE</div><h3>Patch</h3><p>Deterministic rules, or a model (local via Ollama, or Claude) asked for a minimal fix.</p></div>
+  <div class="step"><div class="n">3 · VERIFY</div><h3>Gates</h3><p>Four deterministic checks. Any failure drops the patch and leaves the finding for a human.</p></div>
+  <div class="step"><div class="n">4 · PR</div><h3>Ship</h3><p>One PR per run, with the evidence for every change in its description.</p></div>
+</div>
+<div class="card">
+  <b>The proposer is never trusted.</b> A rule or a model can be wrong. A patch becomes a PR only if:
+  <ol class="gates">
+    <li>it parses,</li>
+    <li>the project's test suite still passes (behavior preserved),</li>
+    <li>a re-scan shows the targeted finding is gone,</li>
+    <li>a re-scan shows no new findings were introduced.</li>
+  </ol>
+</div>
+
+<h2>The eval set</h2>
+<p>14 labeled cases: 13 vulnerable files and 1 decoy (MD5 marked <code>usedforsecurity=False</code> for a cache key, which must not be flagged). Each case has a behavior test. Some are built so that the obvious mechanical fix is wrong, for example splitting a shell pipeline into an argv list.</p>
+<p>The eval reports <b>fix rate</b> (fixed / vulnerable cases), <b>proposal precision</b> (fixed / patches proposed), and <b>bad fixes caught</b> (patches the gates rejected, which would otherwise have been bad PRs).</p>
+
+<h2>Results: rules vs. four local models</h2>
+<p class="mut">Same 13 cases, same prompt, same gates. Local models ran through Ollama at temperature 0, at no cost and with no API key.</p>
+<div class="card">
+  <div class="bars" id="bars"></div>
+  <div class="legend"><span><i style="background:var(--bar)"></i>fixed (passed all gates)</span><span><i style="background:var(--bar2)"></i>proposed but rejected by gates</span></div>
+</div>
+
+<div class="card wrap">
+<table>
+<thead><tr><th>Case</th><th class="c">rules</th><th class="c">qwen2.5 7b</th><th class="c">qwen3.5 9b</th><th class="c">llama3.1 8b</th><th class="c">mistral-nemo 12b</th></tr></thead>
+<tbody id="matrix"></tbody>
+</table>
+<p class="mut" style="margin:10px 0 0;font-size:.85rem">✓ passed every gate · ✗ tests = broke behavior · ✗ vuln = finding still present · – no proposal</p>
+</div>
+
+<h2>What the numbers say</h2>
+<div class="card">
+  <h3>Models and rules fail in different places</h3>
+  <p>Every model parameterized the SQL query, which rules can't do. Most models missed the <code>eval</code> to <code>ast.literal_eval</code> swap that rules get right. Rules first with a model as fallback would cover 11 of 13 (derived from the table, not run as its own pipeline).</p>
+  <pre><code><span class="del">-    cur = conn.execute(f"SELECT id, name FROM users WHERE name = '{name}'")</span>
+<span class="add">+    cur = conn.execute("SELECT id, name FROM users WHERE name = ?", (name,))</span></code></pre>
+</div>
+<div class="card">
+  <h3>The gates matter more than the proposer</h3>
+  <p>Every model produced at least 3 wrong fixes. One invented a function that doesn't exist:</p>
+  <pre><code><span class="del">-    return eval(expr)</span>
+<span class="add">+    import math</span>
+<span class="add">+    return math.eval(expr)</span></code></pre>
+  <p style="margin:0">It looks plausible in a diff. The test gate rejected it. Without gates, that would have been a PR.</p>
+</div>
+<div class="card">
+  <h3>"Looks fixed" is not "fixed"</h3>
+  <p style="margin:0">All four models returned pickle code that was still vulnerable. Re-scanning after the patch catches this; trusting the model's answer would not. Cases that need a real design change (a safe expression parser, a new file format) are correctly left for a human.</p>
+</div>
+
+<h2>Run it</h2>
+<pre><code>git clone https://github.com/clarkngo/remediation-agent-demo && cd remediation-agent-demo
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt -r requirements-dev.txt
+pytest -q
+python evals/run_evals.py --proposer rules
+python evals/run_evals.py --proposer ollama --model mistral-nemo:12b</code></pre>
+
+<h2>Limits</h2>
+<ul class="tight">
+  <li>The scanner is a teaching-sized AST matcher, not CodeQL or Bandit. It has no data-flow analysis.</li>
+  <li>The gates are only as strong as the tests. A fix that changes untested behavior can pass.</li>
+  <li>The eval set is small and hand-written. It shows the method more than it measures any model at scale.</li>
+  <li><code>requirements.txt</code> pins old versions on purpose so Dependabot has real advisories to fix.</li>
+</ul>
+
+<footer>
+  Clark Jason Ngo · <a href="https://github.com/clarkngo">github.com/clarkngo</a> · <a href="https://www.linkedin.com/in/clarkngo">linkedin.com/in/clarkngo</a>
+</footer>
+</main>
+<script>
+var P=[["rules",9,2],["qwen2.5:7b",9,4],["qwen3.5:9b",8,5],["llama3.1:8b",9,4],["mistral-nemo:12b",10,3]];
+var b=document.getElementById("bars");
+P.forEach(function(p){var r=document.createElement("div");r.className="brow";
+r.innerHTML='<span>'+p[0]+'</span><div class="track"><div class="fill" style="width:'+(p[1]/13*100)+'%"></div><div class="fill rej" style="width:'+(p[2]/13*100)+'%"></div></div><span><b>'+p[1]+'</b>/13</span>';b.appendChild(r);});
+var O={f:'<span class="ok">✓</span>',t:'<span class="bad">✗ tests</span>',v:'<span class="bad">✗ vuln</span>',n:'<span class="mut">–</span>'};
+var M=[["01 MD5 checksum","fffff"],["02 SHA-1 password","fffff"],["03 verify=False","fffff"],["04 verify=False, multi-line","fffff"],["05 mktemp","fvtff"],["06 Jinja autoescape=False","fffff"],["07 Jinja autoescape missing","fffvf"],["08 shell=True, single command","fffff"],["09 shell=True, pipeline","tftff"],["10 eval for a dict literal","fttvt"],["11 eval for arithmetic","tttvt"],["12 pickle cache","nvvvv"],["13 f-string SQL","nffff"]];
+var t=document.getElementById("matrix");
+M.forEach(function(m){var r=document.createElement("tr");r.innerHTML="<td>"+m[0]+"</td>"+m[1].split("").map(function(c){return'<td class="c">'+O[c]+"</td>";}).join("");t.appendChild(r);});
+</script>
+</body>
+</html>
