@@ -2,6 +2,6 @@
 # Do not copy these pins into a real project.
 requests==2.31.0
 urllib3==1.26.17
-certifi==2023.7.22
+certifi==2026.11.20
 idna==3.6
 Jinja2==3.1.2
